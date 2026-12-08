@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Friendship Dex</title>
+<meta name="claude:search" content="A friend-collecting game for a boot camp: each participant has a profile card with a QR code, and scanning a friend's code reveals their card in a dex where unmet friends appear as dark silhouettes. Includes a progress bar, team filters and an admin dashboard with leaderboard, team progress, recent scans, participant management, CSV import and export. Looks like a red handheld collector device with trading cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, warm, game-like but tidy for staff
+   IDEA: a red handheld collector device holding trading cards of people
+   PICTURE: the card grid itself; unmet friends are dark silhouettes
+   COLOUR+TYPE: cherry red device band, ink, sunny yellow progress; Mitr display + Sarabun body
+   LAYOUT: device header, progress screen, card grid, bottom tab bar on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#121216);--card:light-dark(#fff,#1d1d24);--ink:light-dark(#18171d,#f2f0ea);--mut:light-dark(#6b6873,#a19eaa);--line:light-dark(#e7e2da,#2e2d36);--red:#d62839;--red2:#a51c2b;--sun:#ffd23f;--blue:light-dark(#1f6fb2,#6cb4f0);--soft:light-dark(#fbe9eb,#3a1d22);--shadow:light-dark(#1d1b24,#050507);--ok:light-dark(#1d7a46,#5fd194);--bad:light-dark(#b4232f,#ff7a85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Sarabun','Noto Sans Thai',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button,.disp{font-family:'Mitr','Sarabun',sans-serif;font-weight:500}
+h1{font-size:clamp(26px,5vw,34px);line-height:1.1;margin:0 0 6px;text-wrap:balance}h2{font-size:20px;margin:0 0 10px}h3{font-size:17px;margin:0 0 8px}
+a{color:var(--blue)}[hidden]{display:none!important}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-size:16px;background:var(--red);color:#fff}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button.alt{background:var(--soft);color:var(--ink)}button.line{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}button:disabled{opacity:.5}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+.wrap{max-width:1180px;margin:0 auto;padding:18px max(4vw,14px) 110px}
+.card{background:var(--card);border-radius:18px;padding:18px;border:1px solid var(--line)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}.mut{color:var(--mut)}.sm{font-size:14px}.c{text-align:center}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.dev{background:var(--red);color:#fff;border-bottom:6px solid var(--red2)}
+.dev .in{max-width:1180px;margin:0 auto;padding:12px max(4vw,14px);display:flex;align-items:center;gap:12px}
+.lens{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#bfe6ff,#3a9ae0 55%,#185a8f);border:3px solid #fff;flex:none}
+.leds{display:flex;gap:5px}.leds i{width:9px;height:9px;border-radius:50%;background:#ffd23f}.leds i:nth-child(2){background:#7ee081}.leds i:nth-child(3){background:#ff8a8a}
+.brand{font-family:'Mitr';font-size:20px;flex:1}
+.top a,.top button{color:#fff;background:rgba(0,0,0,.18);text-decoration:none;border-radius:10px;padding:8px 12px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0 calc(8px + env(safe-area-inset-bottom))}
+nav.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--mut);text-decoration:none;font:13px 'Mitr';min-height:44px}
+nav.tabs a.on{color:var(--red)}nav.tabs svg{width:24px;height:24px}
+nav.tabs a.mid span.b{width:56px;height:56px;margin-top:-26px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;border:4px solid var(--card);box-shadow:0 6px 16px rgba(214,40,57,.35)}
+</style>
+<header class="dev"><div class="in">
+  <div class="lens"></div><div class="leds"><i></i><i></i><i></i></div>
+  <div class="brand">Friendship Dex</div>
+  <div class="top row"><a href="#admin" id="adminLink" hidden>Dashboard</a><button id="outBtn" hidden>ออกจากระบบ</button></div>
+</div></header>
+
+<style>
+.login{max-width:420px;margin:6vh auto 0;text-align:center}
+.login .card{text-align:left;margin-top:16px}
+.note{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:14px}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
+.ball{width:96px;height:96px;margin:0 auto 12px;border-radius:50%;background:linear-gradient(var(--red) 0 46%,var(--ink) 46% 54%,#fff 54%);border:5px solid var(--ink);position:relative}
+.ball::after{content:'';position:absolute;inset:32%;border-radius:50%;background:#fff;border:5px solid var(--ink)}
+</style>
+<main class="wrap" id="view"><p class="mut c">กำลังโหลด…</p></main>
+
+<style>
+.screen{background:var(--ink);color:var(--bg);border-radius:20px;padding:18px 20px;margin-bottom:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end}
+.screen .big{font:600 clamp(38px,9vw,56px)/1 'Mitr'}.screen .big small{font-size:.4em;opacity:.65}
+.meter{grid-column:1/-1;height:14px;border-radius:99px;background:rgba(127,127,127,.3);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--sun);border-radius:99px;transition:width .8s}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}.chips button{flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
+.mon{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 10px;text-align:center;position:relative;cursor:pointer;font:inherit;color:inherit;min-height:0;display:block;width:100%}
+.mon .no{position:absolute;top:12px;left:13px;z-index:2;font:12px 'Mitr';color:var(--mut);background:var(--card);border-radius:6px;padding:0 5px}
+.av{width:100%;aspect-ratio:1;border-radius:12px;background:var(--soft) center/cover no-repeat;display:grid;place-items:center;font:600 40px 'Mitr';color:var(--red);overflow:hidden}
+.mon .nm{font:500 15px 'Mitr';margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mon .tm{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mon.sh{background:var(--shadow);border-color:var(--shadow);cursor:help}
+.mon.sh .no{background:transparent;color:#77738a}
+.mon.sh .av{background-color:#0b0b0f;filter:grayscale(1) brightness(.2) blur(5px);transform:scale(.94)}
+.mon.sh .av.q{filter:none;transform:none;color:#3a3846;font-size:48px}
+.mon.sh .nm{color:#77738a;letter-spacing:4px}.mon.sh .tm{color:#5a5768}
+</style>
+
+<style>
+.prof{max-width:480px;margin:0 auto;text-align:center}
+.prof .av.round{width:150px;height:150px;margin:0 auto;border-radius:50%;border:5px solid var(--card);box-shadow:0 6px 20px rgba(0,0,0,.15);font-size:60px}
+.nick{font:600 30px/1.2 'Mitr';margin-top:10px}
+.tag{display:inline-block;background:var(--soft);padding:3px 12px;border-radius:99px;font-size:14px;margin:3px}
+.facts{text-align:left;margin-top:14px}.facts div{padding:10px 0;border-top:1px solid var(--line)}.facts b{display:block;font-size:13px;color:var(--mut);font-weight:400}
+.qr{background:#fff;border-radius:18px;padding:14px;display:inline-block;border:1px solid var(--line)}.qr svg{width:220px;height:220px;display:block}
+.code{font:600 24px 'Mitr';letter-spacing:6px;margin-top:8px}
+.caught .av{width:180px;height:180px;margin:12px auto;border-radius:50%;border:6px solid var(--sun);animation:rev 1.4s ease both}
+@keyframes rev{0%{filter:brightness(0);transform:scale(.6) rotate(-10deg)}55%{filter:brightness(0);transform:scale(1.08)}75%{filter:brightness(1.9)}100%{filter:none;transform:none}}
+.caught .after{animation:fade .5s 1.2s both}@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:60}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:22px;display:block;cursor:pointer;margin:0}
+.drop input{display:none}
+</style>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi b{display:block;font:600 30px/1.1 'Mitr'}.kpi span{font-size:14px;color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.subtabs a{text-decoration:none;padding:9px 16px;border-radius:12px;border:1.5px solid var(--line);color:var(--ink);font:15px 'Mitr'}.subtabs a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:13px;color:var(--mut);font-weight:600;cursor:pointer;white-space:nowrap}td.n{text-align:right;white-space:nowrap}
+.pic{width:34px;height:34px;border-radius:50%;background:var(--soft) center/cover;display:inline-grid;place-items:center;font:600 14px 'Mitr';color:var(--red);vertical-align:middle;margin-right:6px}
+.bar{display:inline-block;width:80px;height:8px;border-radius:99px;background:var(--line);vertical-align:middle;overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+.tbar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 12px}.tbar i{display:block;height:100%;background:var(--red)}
+.hours{display:flex;align-items:flex-end;gap:4px;height:130px}.hours div{flex:1;max-width:34px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:11px;color:var(--mut)}.hours i{display:block;background:var(--blue);border-radius:5px 5px 0 0;min-height:2px}
+.feed div{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.tagA{font-size:12px;background:var(--sun);color:#18171d;border-radius:6px;padding:1px 6px;margin-left:4px}
+.dlg{position:fixed;inset:0;background:rgba(10,10,14,.55);z-index:50;display:grid;place-items:center;padding:14px}
+.dlg .box{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:540px;max-height:92vh;overflow:auto}
+.chk{display:flex;align-items:center;gap:8px;color:var(--ink);margin:0}.chk input{width:22px;height:22px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:70;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}#toast.on{opacity:1}
+@media(max-width:600px){table{font-size:14px}.hide-s{display:none}}
+</style>
+<nav class="tabs" id="tabs" hidden>
+  <a href="#dex" data-v="dex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dex</a>
+  <a href="#scan" data-v="scan" class="mid"><span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/></svg></span>สแกน</a>
+  <a href="#me" data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>โปรไฟล์</a>
+</nav>
+<div id="toast"></div>
+<div id="dlg" class="dlg" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script>
+{
+// ---------- config
+const APP_URL = 'https://claude.ai/artifact/UGNWKoxzwUQydepYakpXkr'; // used inside QR codes
+const TOKEN_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+// ---------- state
+let db = null, user = null, uid = null, canAdmin = false;
+let P = {};            // people by doc id
+let S = [];            // scans
+let ready = { p: false, s: false };
+let me = null;         // my people doc id
+let pending = null;    // token waiting for login
+let dexFilter = 'all', pq = '', psort = { k: 'got', d: -1 };
+const $ = (s, el = document) => el.querySelector(s);
+const view = $('#view');
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'grapheme' }) : null;
+const ini = p => { const t = String(p.nickname || p.name || '?').trim(); return esc(((seg ? [...seg.segment(t)][0]?.segment : t[0]) || '?').toUpperCase()); };
+const safePhoto = u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : '';
+const av = (p, cls = 'av') => { const ph = safePhoto(p.photo); return ph ? `<div class="${cls}" style="background-image:url('${ph}')"></div>` : `<div class="${cls}">${ini(p)}</div>`; };
+const idOf = emp => String(emp || '').trim().toUpperCase().replace(/[^A-Z0-9_.~:@+-]/g, '_').slice(0, 80);
+const fmt = ms => { if (!ms) return ''; const d = new Date(ms); const z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+const players = () => Object.values(P).filter(p => p.isPlayer !== false).sort((a, b) => String(a.team || '').localeCompare(String(b.team || ''), 'th') || String(a.emp_id).localeCompare(String(b.emp_id)));
+const truthy = v => v === true || /^(1|true|yes|y|x|admin|ใช่)$/i.test(String(v ?? '').trim());
+function newToken() { const used = new Set(Object.values(P).map(p => p.token)); for (;;) { const a = crypto.getRandomValues(new Uint8Array(8)); const t = [...a].map(x => TOKEN_CHARS[x % 32]).join(''); if (!used.has(t)) return t; } }
+function toast(m, ms = 2800) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms); }
+function dlg(html) { const d = $('#dlg'); d.innerHTML = `<div class="box">${html}</div>`; d.hidden = false; d.onclick = e => { if (e.target === d) close(); }; return d; }
+function close() { $('#dlg').hidden = true; $('#dlg').innerHTML = ''; }
+function ask(msg) { return new Promise(res => { dlg(`<p>${esc(msg)}</p><div class="row"><span class="grow"></span><button class="alt" id="na">ยกเลิก</button><button id="ya">ยืนยัน</button></div>`); $('#na').onclick = () => { close(); res(false); }; $('#ya').onclick = () => { close(); res(true); }; }); }
+
+function stats(empDocId) {
+  const pl = players(); const ids = new Set(pl.map(p => p._id));
+  const got = new Set(S.filter(s => s.c === empDocId && ids.has(s.f)).map(s => s.f));
+  const me_ = P[empDocId]; const total = pl.length - (me_ && me_.isPlayer !== false ? 1 : 0);
+  return { got, total };
+}
+
+// ---------- boot
+(async () => {
+  const timer = setTimeout(() => { if (!ready.p) view.innerHTML = '<div class="card c">ยังเชื่อมต่อฐานข้อมูลไม่ได้ ลองรีเฟรชอีกครั้ง</div>'; }, 10000);
+  db = await claude.use('db'); user = await claude.use('user');
+  if (!db) { clearTimeout(timer); view.innerHTML = '<div class="card c">กรุณา sign in เข้า claude.ai เพื่อใช้งาน</div>'; return; }
+  uid = user ? await user.id() : null;
+  canAdmin = user ? !!(await user.canEdit()) : false;
+  db.collection('people').onSnapshot(snap => {
+    P = {}; snap.docs.forEach(d => { P[d.id] = { ...d.data(), _id: d.id }; });
+    if (!snap.metadata.fromCache) { ready.p = true; clearTimeout(timer); }
+    tick();
+  }, e => { clearTimeout(timer); view.innerHTML = `<div class="card c">โหลดข้อมูลไม่สำเร็จ (${esc(e.code)})</div>`; });
+  db.collection('scans').onSnapshot(snap => {
+    S = snap.docs.map(d => ({ ...d.data(), _id: d.id }));
+    if (!snap.metadata.fromCache) ready.s = true;
+    tick();
+  }, () => {});
+})();
+
+let booted = false;
+async function tick() {
+  if (!ready.p) return;
+  if (!booted) {
+    booted = true;
+    let emp = null;
+    if (uid) { try { const s = await db.collection('data/users/' + uid).doc('session').get(); if (s.exists) emp = s.data().emp; } catch {} }
+    if (!emp) { try { emp = localStorage.getItem('fdex.emp'); } catch {} }
+    if (emp && P[emp]) me = emp;
+    window.addEventListener('hashchange', () => route());
+    route();
+    return;
+  }
+  // live refresh of read-only views
+  const v = (location.hash || '#dex').slice(1);
+  if (me && !P[me]) { me = null; return route(); }
+  if (v === 'dex' || v === 'admin' || v === '') route(true);
+  if (v === 'admin-people') drawPeople();
+}
+
+function route(live) {
+  const h = (location.hash || '').slice(1);
+  if (/^c-[A-Za-z0-9]{6,12}$/.test(h)) { pending = h.slice(2); history.replaceState(null, '', '#dex'); }
+  const v = (location.hash || '#dex').slice(1) || 'dex';
+  const isAdm = canAdmin || (me && truthy(P[me]?.isAdmin));
+  $('#adminLink').hidden = !isAdm; $('#outBtn').hidden = !me;
+  if (v.startsWith('admin') && isAdm) { $('#tabs').hidden = !me; markTab(''); return admin(v, live); }
+  if (!me) { $('#tabs').hidden = true; return live ? null : login(); }
+  $('#tabs').hidden = P[me].isPlayer === false;
+  if (pending) { const t = pending; pending = null; return collect(t); }
+  if (P[me].isPlayer === false) return isAdm ? (location.hash = '#admin') : login();
+  markTab(v);
+  if (live && v !== 'dex') return;
+  if (v === 'me') return profile();
+  if (v === 'scan') return scan();
+  return dex();
+}
+function markTab(v) { document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v)); }
+
+// ---------- login (test mode: no SSO)
+function login() {
+  view.innerHTML = `<div class="login"><div class="ball"></div><h1>Friendship Dex</h1><div class="mut">DIT Boot Camp · ตามหาเพื่อนให้ครบทุกคน</div>
+    <form class="card" id="lf"><label for="emp">รหัสพนักงาน</label><input id="emp" autocomplete="username" required autocapitalize="characters">
+    <button style="width:100%;margin-top:14px">เข้าสู่ระบบ</button><div class="err" id="le"></div>
+    <div class="note">เวอร์ชันทดสอบ ยังไม่เชื่อม SSO: ใส่รหัสพนักงานที่ทีมงานลงทะเบียนไว้ได้เลย</div>
+    ${canAdmin ? '<p class="sm"><a href="#admin">เข้าหน้าผู้ดูแลโดยไม่ต้อง login →</a></p>' : ''}</form></div>`;
+  $('#lf').onsubmit = async e => {
+    e.preventDefault();
+    const id = idOf($('#emp').value);
+    if (!P[id]) { $('#le').textContent = 'ไม่พบรหัสนี้ในรายชื่อผู้เข้าร่วม ติดต่อทีมงาน'; return; }
+    me = id;
+    try { localStorage.setItem('fdex.emp', id); } catch {}
+    if (uid) { try { await db.collection('data/users/' + uid).doc('session').set({ emp: id }); } catch {} }
+    try { await db.doc('people/' + id).update({ lastLogin: Date.now() }); } catch {}
+    if (!location.hash || location.hash === '#dex') route(); else location.hash = P[id].isPlayer === false ? '#admin' : '#dex';
+  };
+}
+$('#outBtn').onclick = async () => {
+  me = null; try { localStorage.removeItem('fdex.emp'); } catch {}
+  if (uid) { try { await db.collection('data/users/' + uid).doc('session').delete(); } catch {} }
+  location.hash = '#dex'; route();
+};
+
+// ---------- dex
+function dex() {
+  const p = P[me]; const { got, total } = stats(me);
+  const all = players(); const list = all.map((x, i) => ({ ...x, no: i + 1 })).filter(x => x._id !== me);
+  const teams = [...new Set(list.map(x => x.team).filter(Boolean))];
+  const pct = total ? Math.round(got.size / total * 100) : 0;
+  const items = list.filter(x => dexFilter === 'all' || (dexFilter === 'got' ? got.has(x._id) : dexFilter === 'miss' ? !got.has(x._id) : x.team === dexFilter));
+  const chip = (f, l) => `<button class="sm ${dexFilter === f ? '' : 'alt'}" data-f="${esc(f)}">${esc(l)}</button>`;
+  view.innerHTML = `<div class="screen"><div><div class="sm" style="opacity:.75">สวัสดี ${esc(p.nickname || p.name)} · เพื่อนที่สะสมได้</div>
+      <div class="big">${got.size}<small> / ${total}</small></div></div><div class="disp" style="font-size:28px">${pct}%</div>
+      <div class="meter"><i style="width:${pct}%"></i></div>
+      ${total && got.size >= total ? '<div style="grid-column:1/-1">ยอดเยี่ยม! คุณรู้จักเพื่อนครบทุกคนแล้ว</div>' : ''}</div>
+    <div class="chips">${chip('all', 'ทั้งหมด')}${chip('got', 'เจอแล้ว')}${chip('miss', 'ยังไม่เจอ')}${teams.map(t => chip(t, t)).join('')}</div>
+    <div class="grid">${items.map(x => got.has(x._id)
+      ? `<button class="mon" data-id="${esc(x._id)}"><span class="no">#${String(x.no).padStart(3, '0')}</span>${av(x)}<div class="nm">${esc(x.nickname || x.name)}</div><div class="tm">${esc(x.team || x.dept)}</div></button>`
+      : `<button class="mon sh" data-sh="1"><span class="no">#${String(x.no).padStart(3, '0')}</span>${safePhoto(x.photo) ? av(x) : '<div class="av q">?</div>'}<div class="nm">???</div><div class="tm">${esc(x.team)}</div></button>`).join('') || '<p class="mut">ไม่มีรายการ</p>'}</div>`;
+  view.querySelectorAll('.chips button').forEach(b => b.onclick = () => { dexFilter = b.dataset.f; dex(); });
+  view.querySelectorAll('.mon').forEach(b => b.onclick = () => b.dataset.sh ? toast('ยังไม่ได้เจอเพื่อนคนนี้ ไปสแกน QR จากโปรไฟล์เพื่อนเลย') : friend(b.dataset.id));
+}
+function card(p) {
+  return `${av(p, 'av round')}<div class="nick">${esc(p.nickname || p.name)}</div><div class="mut">${esc(p.name)}</div>
+    <div style="margin-top:6px">${p.team ? `<span class="tag">ทีม ${esc(p.team)}</span>` : ''}${p.dept ? `<span class="tag">${esc(p.dept)}</span>` : ''}</div>
+    <div class="facts">${p.bio ? `<div><b>แนะนำตัว</b>${esc(p.bio)}</div>` : ''}${p.hobby ? `<div><b>งานอดิเรก / สิ่งที่ชอบ</b>${esc(p.hobby)}</div>` : ''}${p.contact ? `<div><b>ช่องทางติดต่อ</b>${esc(p.contact)}</div>` : ''}</div>`;
+}
+function friend(id) {
+  const p = P[id]; const s = S.find(x => x.c === me && x.f === id);
+  if (!p || !s) return;
+  dlg(`<div class="prof">${card(p)}<p class="mut sm">เจอกันเมื่อ ${esc(fmt(s.at))}</p><button class="alt" id="cx" style="width:100%">ปิด</button></div>`);
+  $('#cx').onclick = close;
+}
+
+// ---------- profile
+function qrSvg(text, size = 220) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }).replace('<svg ', `<svg width="${size}" height="${size}" `);
+}
+function profile() {
+  const p = P[me];
+  view.innerHTML = `<div class="prof">
+    <div class="card"><h2>QR ของฉัน</h2><div class="mut sm" style="margin-bottom:10px">ให้เพื่อนสแกน เพื่อเพิ่มคุณเข้า Dex ของเขา</div>
+      <div class="qr">${qrSvg(APP_URL + '#c-' + p.token)}</div><div class="code">${esc(p.token)}</div><div class="mut sm">หรือบอกรหัสนี้ให้เพื่อนพิมพ์เอง</div></div>
+    <div class="card" style="margin-top:14px">${card(p)}</div>
+    <form class="card" id="pf" style="margin-top:14px;text-align:left"><h2>แก้ไขโปรไฟล์</h2>
+      <label for="ph">รูปโปรไฟล์</label><input id="ph" type="file" accept="image/*">
+      <label for="nk">ชื่อเล่น</label><input id="nk" maxlength="40" value="${esc(p.nickname)}">
+      <label for="bi">แนะนำตัวสั้นๆ</label><textarea id="bi" rows="3" maxlength="300">${esc(p.bio)}</textarea>
+      <label for="hb">งานอดิเรก / สิ่งที่ชอบ</label><input id="hb" maxlength="100" value="${esc(p.hobby)}">
+      <label for="ct">ช่องทางติดต่อ (LINE / IG)</label><input id="ct" maxlength="100" value="${esc(p.contact)}">
+      <button style="width:100%;margin-top:16px">บันทึก</button></form></div>`;
+  $('#pf').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+    try {
+      const u = { nickname: $('#nk').value.trim(), bio: $('#bi').value.trim(), hobby: $('#hb').value.trim(), contact: $('#ct').value.trim() };
+      const f = $('#ph').files[0]; if (f) u.photo = await shrink(f);
+      await db.doc('people/' + me).update(u); P[me] = { ...P[me], ...u }; toast('บันทึกแล้ว'); profile();
+    } catch (err) { toast('บันทึกไม่สำเร็จ: ' + (err.code || err.message)); b.disabled = false; }
+  };
+}
+function shrink(file, max = 260) {
+  return new Promise((res, rej) => {
+    const img = new Image(); img.onload = () => {
+      const s = Math.min(max / img.width, max / img.height, 1), side = Math.min(img.width, img.height);
+      const c = document.createElement('canvas'); c.width = c.height = Math.round(Math.min(side, max));
+      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/jpeg', .78)); URL.revokeObjectURL(img.src);
+    }; img.onerror = () => rej(new Error('อ่านรูปไม่ได้')); img.src = URL.createObjectURL(file);
+  });
+}
+
+// ---------- scan
+function scan() {
+  view.innerHTML = `<div class="prof"><h1>สแกน QR เพื่อน</h1>
+    <label class="drop card c"><input type="file" accept="image/*" capture="environment" id="snap">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="1.6"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+      <div class="disp" style="font-size:19px;margin-top:6px">แตะเพื่อถ่ายรูป QR ของเพื่อน</div><div class="mut sm" id="sm">ถ่ายให้ QR อยู่กลางภาพ ชัดๆ</div></label>
+    <form class="card" id="cf" style="margin-top:14px;text-align:left"><h3>หรือพิมพ์รหัส 8 ตัวของเพื่อน</h3>
+      <div class="row"><input id="cd" class="grow" maxlength="12" placeholder="เช่น AB7KQ2XM" style="text-transform:uppercase;letter-spacing:4px" autocapitalize="characters"><button>เพิ่ม</button></div></form>
+    <p class="mut sm">ใช้แอปกล้องของมือถือสแกน QR ของเพื่อนก็ได้ ลิงก์จะพามาที่หน้านี้และเพิ่มเพื่อนให้อัตโนมัติ</p></div>`;
+  $('#cf').onsubmit = e => { e.preventDefault(); const v = $('#cd').value.trim(); if (v) collect(v); };
+  $('#snap').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; $('#sm').textContent = 'กำลังอ่าน QR…';
+    try { const t = await readQR(f); if (t) collect(t); else $('#sm').textContent = 'อ่าน QR ไม่ได้ ลองถ่ายใหม่ให้ใกล้และชัดขึ้น หรือพิมพ์รหัสแทน'; }
+    catch { $('#sm').textContent = 'เปิดรูปไม่ได้ ลองใหม่อีกครั้ง'; }
+    e.target.value = '';
+  };
+}
+function readQR(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(); img.onload = () => {
+      for (const max of [1000, 1600, 600]) {
+        const s = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(img, 0, 0, c.width, c.height); const d = x.getImageData(0, 0, c.width, c.height);
+        const r = window.jsQR && jsQR(d.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+        if (r && r.data) { URL.revokeObjectURL(img.src); return res(r.data); }
+      }
+      res(null);
+    }; img.onerror = rej; img.src = URL.createObjectURL(file);
+  });
+}
+async function collect(raw) {
+  let t = String(raw || '').trim(); const m = t.match(/c-([A-Za-z0-9]{6,12})/); if (m) t = m[1];
+  t = t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const f = Object.values(P).find(p => p.token === t);
+  if (!f) { toast('QR / รหัสไม่ถูกต้อง'); location.hash = '#scan'; return route(); }
+  if (f._id === me) { toast('นี่คือ QR ของคุณเอง ไปสแกนของเพื่อนนะ'); location.hash = '#scan'; return route(); }
+  if (f.isPlayer === false) { toast('รหัสนี้ไม่ใช่ของผู้เข้าร่วม'); return; }
+  const ref = db.doc(`scans/${me}__${f._id}`);
+  let isNew = false;
+  try { const s = await ref.get(); if (!s.exists) { await ref.set({ c: me, f: f._id, at: Date.now() }); isNew = true; } }
+  catch (err) { toast('บันทึกไม่สำเร็จ: ' + (err.code || err.message)); return; }
+  if (isNew && !S.some(s => s.c === me && s.f === f._id)) S.push({ c: me, f: f._id, at: Date.now() });
+  const { got, total } = stats(me);
+  history.replaceState(null, '', '#caught'); markTab('');
+  view.innerHTML = `<div class="prof caught"><div class="mut">${isNew ? 'คุณได้รู้จักเพื่อนใหม่!' : 'มีเพื่อนคนนี้ใน Dex แล้ว'}</div>${av(f)}
+    <div class="nick">${esc(f.nickname || f.name)}</div>
+    <div class="after"><div class="mut">${esc(f.name)}${f.team ? ' · ทีม ' + esc(f.team) : ''}</div>
+      <div class="card" style="margin:16px 0;text-align:left"><div class="row sm"><span class="grow">ความคืบหน้า</span><b>${got.size} / ${total}</b></div>
+      <div class="tbar"><i style="width:${total ? got.size / total * 100 : 0}%"></i></div>${f.bio ? `<div class="sm">${esc(f.bio)}</div>` : ''}</div>
+      <div class="row" style="justify-content:center"><button class="alt" id="gd">ไปที่ Dex</button><button id="gs">สแกนต่อ</button></div></div></div>`;
+  $('#gd').onclick = () => { location.hash = '#dex'; }; $('#gs').onclick = () => { location.hash = '#scan'; };
+  if (isNew) burst();
+}
+function burst() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.createElement('canvas'); c.className = 'fx'; document.body.appendChild(c);
+  const x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
+  const cols = ['#ffd23f', '#d62839', '#1f6fb2', '#7ee081', '#ffffff'];
+  const ps = Array.from({ length: 130 }, () => ({ x: c.width / 2, y: c.height / 3, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 2, s: Math.random() * 6 + 4, c: cols[Math.random() * 5 | 0], r: Math.random() * 6 }));
+  let n = 0; const step = () => { x.clearRect(0, 0, c.width, c.height); ps.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }); if (++n < 150) requestAnimationFrame(step); else c.remove(); };
+  step();
+}
+
+// ---------- admin
+function admin(v, live) {
+  if (live && v !== 'admin') return;
+  const tab = (h, l) => `<a href="#${h}" class="${v === h ? 'on' : ''}">${l}</a>`;
+  const head = `<h1>Admin Dashboard</h1><div class="subtabs">${tab('admin', 'ภาพรวม')}${tab('admin-people', 'ผู้เข้าร่วม')}${tab('admin-import', 'นำเข้ารายชื่อ')}${me && P[me]?.isPlayer !== false ? '<a href="#dex">กลับไปที่ Dex</a>' : ''}</div><div id="at"></div>`;
+  if (!live || !$('#at')) view.innerHTML = head;
+  if (v === 'admin-people') return drawPeople(true);
+  if (v === 'admin-import') return importer();
+  overview();
+}
+function computed() {
+  const pl = players(); const ids = new Set(pl.map(p => p._id)); const max = Math.max(pl.length - 1, 1);
+  const valid = S.filter(s => ids.has(s.c) && ids.has(s.f));
+  const by = {}, of = {}; valid.forEach(s => { by[s.c] = (by[s.c] || 0) + 1; of[s.f] = (of[s.f] || 0) + 1; });
+  const rows = pl.map(p => ({ ...p, got: by[p._id] || 0, by: of[p._id] || 0, pct: Math.round((by[p._id] || 0) / max * 1000) / 10 }));
+  return { pl, rows, valid, max };
+}
+function overview() {
+  const { pl, rows, valid, max } = computed();
+  const logged = pl.filter(p => p.lastLogin).length;
+  const done = rows.filter(r => pl.length > 1 && r.got >= pl.length - 1).length;
+  const cross = valid.filter(s => P[s.c].team && P[s.f].team && P[s.c].team !== P[s.f].team).length;
+  const avg = pl.length > 1 ? Math.round(valid.length / pl.length / max * 1000) / 10 : 0;
+  const teams = {}; rows.forEach(r => { const t = r.team || 'ไม่ระบุทีม'; (teams[t] ||= { t, n: 0, sum: 0 }); teams[t].n++; teams[t].sum += r.got; });
+  const tl = Object.values(teams).map(t => ({ ...t, pct: Math.round(t.sum / t.n / max * 1000) / 10 })).sort((a, b) => b.pct - a.pct);
+  const hrs = {}; valid.forEach(s => { const d = new Date(s.at); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}`; hrs[k] = (hrs[k] || 0) + 1; });
+  const hk = Object.keys(hrs).sort().slice(-16); const hm = Math.max(1, ...hk.map(k => hrs[k]));
+  const lead = [...rows].sort((a, b) => b.got - a.got || String(a.name).localeCompare(String(b.name), 'th'));
+  const pop = [...rows].sort((a, b) => b.by - a.by).slice(0, 8);
+  const recent = [...valid].sort((a, b) => b.at - a.at).slice(0, 20);
+  const never = pl.filter(p => !p.lastLogin), lonely = rows.filter(r => !r.got || !r.by);
+  const nm = p => esc(p.nickname || p.name);
+  $('#at').innerHTML = `
+    <div class="kpis">
+      <div class="card kpi"><b>${pl.length}</b><span>ผู้เข้าร่วม</span></div>
+      <div class="card kpi"><b>${logged}</b><span>เข้าระบบแล้ว (${pl.length ? Math.round(logged / pl.length * 100) : 0}%)</span></div>
+      <div class="card kpi"><b>${valid.length}</b><span>การสแกนทั้งหมด</span></div>
+      <div class="card kpi"><b>${avg}%</b><span>ความคืบหน้าเฉลี่ย</span></div>
+      <div class="card kpi"><b>${done}</b><span>สะสมครบ 100%</span></div>
+      <div class="card kpi"><b>${cross}</b><span>สแกนข้ามทีม</span></div>
+    </div>
+    <div class="row sm" style="margin-bottom:12px"><span class="mut grow">อัปเดตสดเมื่อมีคนสแกน</span>
+      <button class="sm alt" id="x1">ดาวน์โหลดสรุปรายคน (CSV)</button><button class="sm alt" id="x2">ดาวน์โหลดประวัติการสแกน (CSV)</button><button class="sm alt" id="x3">ดาวน์โหลด QR Badge สำหรับพิมพ์</button></div>
+    <div class="two">
+      <div class="card"><h2>Leaderboard</h2><div class="scroll"><table><tr><th>#</th><th>ชื่อ</th><th class="hide-s">ทีม</th><th>สะสม</th><th></th></tr>
+        ${lead.slice(0, 15).map((r, i) => `<tr><td>${i + 1}</td><td>${av(r, 'pic')}${nm(r)}</td><td class="mut hide-s">${esc(r.team)}</td><td class="n"><b>${r.got}</b></td><td class="n"><span class="bar"><i style="width:${r.pct}%"></i></span> ${r.pct}%</td></tr>`).join('') || '<tr><td colspan="5" class="mut">ยังไม่มีผู้เข้าร่วม</td></tr>'}</table></div></div>
+      <div class="card"><h2>ความคืบหน้าตามทีม</h2>
+        ${tl.map(t => `<div class="row sm"><span class="grow">${esc(t.t)} <span class="mut">(${t.n} คน)</span></span><b>${t.pct}%</b></div><div class="tbar"><i style="width:${t.pct}%"></i></div>`).join('') || '<p class="mut">-</p>'}
+        <h2 style="margin-top:16px">การสแกนรายชั่วโมง</h2>
+        <div class="hours">${hk.map(k => `<div title="${esc(k)}:00 · ${hrs[k]} ครั้ง"><span>${hrs[k]}</span><i style="height:${hrs[k] / hm * 85}%"></i><span>${esc(k.slice(11))}</span></div>`).join('') || '<p class="mut sm">ยังไม่มีข้อมูล</p>'}</div></div>
+      <div class="card"><h2>สแกนล่าสุด</h2><div class="feed">${recent.map(s => `<div><b>${nm(P[s.c])}</b> สแกน <b>${nm(P[s.f])}</b> <span class="mut sm">· ${esc(fmt(s.at))}</span></div>`).join('') || '<p class="mut">ยังไม่มี</p>'}</div></div>
+      <div class="card"><h2>ถูกสแกนมากที่สุด</h2>${pop.map(r => `<div class="row" style="padding:3px 0">${av(r, 'pic')}<span class="grow">${nm(r)} <span class="mut sm">${esc(r.team)}</span></span><b>${r.by}</b></div>`).join('')}
+        <h2 style="margin-top:16px">ต้องติดตาม</h2>
+        <div class="mut sm">ยังไม่เคยเข้าระบบ (${never.length})</div><p class="sm" style="margin-top:2px">${never.map(nm).join(', ') || '-'}</p>
+        <div class="mut sm">ยังไม่สแกนใคร หรือยังไม่มีใครสแกน (${lonely.length}) · ตัวเลข = สแกน/ถูกสแกน</div><p class="sm" style="margin-top:2px">${lonely.map(r => `${nm(r)} <span class="mut">(${r.got}/${r.by})</span>`).join(', ') || '-'}</p></div>
+    </div>`;
+  $('#x1').onclick = () => { const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`; save('friendship-dex-report.csv', '﻿' + [['emp_id', 'name', 'nickname', 'dept', 'team', 'collected', 'total', 'percent', 'collected_by', 'last_login'].join(','), ...lead.map(r => [r.emp_id, r.name, r.nickname, r.dept, r.team, r.got, pl.length - 1, r.pct, r.by, r.lastLogin ? new Date(r.lastLogin).toLocaleString('th-TH') : ''].map(q).join(','))].join('\r\n'), 'text/csv'); };
+  $('#x2').onclick = () => { const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`; save('friendship-scans.csv', '﻿' + ['scanned_at,collector_emp_id,collector_name,friend_emp_id,friend_name', ...[...valid].sort((a, b) => a.at - b.at).map(s => [new Date(s.at).toLocaleString('th-TH'), P[s.c].emp_id, P[s.c].name, P[s.f].emp_id, P[s.f].name].map(q).join(','))].join('\r\n'), 'text/csv'); };
+  $('#x3').onclick = () => save('qr-badges.html', badges(), 'text/html');
+}
+function badges() {
+  const cards = players().map(p => `<div class="b"><div class="q">${qrSvg(APP_URL + '#c-' + p.token, 130)}</div><div class="n">${esc(p.nickname || p.name)}</div><div class="f">${esc(p.name)}</div><div class="t">${esc(p.team)}</div><div class="c">${esc(p.token)}</div></div>`).join('');
+  return `<!doctype html><meta charset="utf-8"><title>QR Badges</title><style>body{font-family:Sarabun,'Noto Sans Thai',sans-serif;margin:16px}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.b{border:1.5px dashed #999;border-radius:10px;padding:12px;text-align:center;break-inside:avoid}.n{font-size:20px;font-weight:700;margin-top:6px}.f,.t{font-size:12px;color:#555}.c{font-family:monospace;letter-spacing:3px;font-size:12px}@media print{button{display:none}}</style><button onclick="print()">พิมพ์</button><div class="g">${cards}</div>`;
+}
+async function save(filename, text, type) {
+  const dl = await claude.use('downloads');
+  if (dl) { try { await dl.save({ filename, data: new Blob([text], { type: type + ';charset=utf-8' }) }); return; } catch (e) { if (e && e.code === 'cancelled') return; } }
+  dlg(`<h3>${esc(filename)}</h3><p class="sm mut">ดาวน์โหลดไม่ได้ในหน้านี้ คัดลอกข้อมูลไปวางในไฟล์แทน</p><textarea rows="10" readonly id="cp">${esc(text)}</textarea><div class="row" style="margin-top:10px"><span class="grow"></span><button class="alt" id="cc">ปิด</button><button id="cy">คัดลอก</button></div>`);
+  $('#cc').onclick = close; $('#cy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('คัดลอกแล้ว'); } catch { $('#cp').select(); } };
+}
+
+function drawPeople(first) {
+  const at = $('#at'); if (!at) return;
+  if (first || !$('#pt')) {
+    at.innerHTML = `<div class="card"><div class="row" style="margin-bottom:10px"><input id="pq" class="grow" placeholder="ค้นหาชื่อ / รหัส / ทีม" value="${esc(pq)}"><button id="addP">เพิ่มผู้เข้าร่วม</button></div><div class="scroll"><table id="pt"></table></div></div>`;
+    $('#pq').oninput = e => { pq = e.target.value; drawPeople(); };
+    $('#addP').onclick = () => edit(null);
+  }
+  const { rows, pl } = computed();
+  const staff = Object.values(P).filter(p => p.isPlayer === false).map(p => ({ ...p, got: 0, by: 0, staff: true }));
+  const q = pq.toLowerCase();
+  const list = [...rows, ...staff].filter(p => !q || [p.emp_id, p.name, p.nickname, p.team, p.dept].join(' ').toLowerCase().includes(q))
+    .sort((a, b) => { const x = a[psort.k] ?? '', y = b[psort.k] ?? ''; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'th')) * psort.d; });
+  const cols = [['emp_id', 'รหัส'], ['name', 'ชื่อ'], ['team', 'ทีม'], ['got', 'สะสม'], ['by', 'ถูกสแกน'], ['lastLogin', 'เข้าระบบล่าสุด']];
+  $('#pt').innerHTML = `<tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}${psort.k === k ? (psort.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr>` + list.map(p => `<tr>
+    <td>${esc(p.emp_id)}</td><td>${av(p, 'pic')}${esc(p.name)} ${p.nickname ? `<span class="mut">(${esc(p.nickname)})</span>` : ''}${truthy(p.isAdmin) ? '<span class="tagA">admin</span>' : ''}${p.staff ? '<span class="tagA">staff</span>' : ''}</td>
+    <td>${esc(p.team)}</td><td class="n">${p.staff ? '-' : `<b>${p.got}</b>/${pl.length - 1}`}</td><td class="n">${p.by}</td>
+    <td class="sm">${p.lastLogin ? esc(fmt(p.lastLogin)) : '<span style="color:var(--bad)">ยังไม่เข้า</span>'}</td>
+    <td style="white-space:nowrap"><button class="sm alt" data-e="${esc(p._id)}">แก้ไข</button> <button class="sm line" data-d="${esc(p._id)}">Dex</button></td></tr>`).join('') + (list.length ? '' : '<tr><td colspan="7" class="mut">ยังไม่มีรายชื่อ เพิ่มทีละคน หรือไปที่ "นำเข้ารายชื่อ"</td></tr>');
+  $('#pt').querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { const k = th.dataset.k; psort = { k, d: psort.k === k ? -psort.d : (['got', 'by', 'lastLogin'].includes(k) ? -1 : 1) }; drawPeople(); });
+  $('#pt').querySelectorAll('[data-e]').forEach(b => b.onclick = () => edit(b.dataset.e));
+  $('#pt').querySelectorAll('[data-d]').forEach(b => b.onclick = () => theirDex(b.dataset.d));
+}
+function edit(id) {
+  const p = id ? P[id] : { emp_id: '', name: '', nickname: '', dept: '', team: '', bio: '', hobby: '', contact: '', isPlayer: true, isAdmin: false };
+  const f = (k, l, ta) => `<label for="e_${k}">${l}</label>${ta ? `<textarea id="e_${k}" rows="2">${esc(p[k])}</textarea>` : `<input id="e_${k}" value="${esc(p[k])}">`}`;
+  dlg(`<h2>${id ? 'แก้ไขผู้เข้าร่วม' : 'เพิ่มผู้เข้าร่วม'}</h2><form id="ef">
+    ${f('emp_id', 'รหัสพนักงาน *')}${f('name', 'ชื่อ-นามสกุล *')}
+    <div class="two" style="gap:8px"><div>${f('nickname', 'ชื่อเล่น')}</div><div>${f('team', 'ทีม / กลุ่ม')}</div></div>
+    ${f('dept', 'แผนก')}${f('bio', 'แนะนำตัว', 1)}${f('hobby', 'งานอดิเรก')}${f('contact', 'ช่องทางติดต่อ')}
+    <label for="e_ph">รูปโปรไฟล์</label><input id="e_ph" type="file" accept="image/*">
+    <div class="row" style="margin-top:12px"><label class="chk"><input type="checkbox" id="e_pl" ${p.isPlayer !== false ? 'checked' : ''}> อยู่ใน Dex (ผู้เล่น)</label><label class="chk"><input type="checkbox" id="e_ad" ${truthy(p.isAdmin) ? 'checked' : ''}> ผู้ดูแล</label></div>
+    <div class="err" id="ee"></div>
+    <div class="row" style="margin-top:8px">${id ? '<button type="button" class="sm line" id="e_del">ลบ</button><button type="button" class="sm line" id="e_rq">สร้าง QR ใหม่</button>' : ''}<span class="grow"></span><button type="button" class="alt" id="e_x">ยกเลิก</button><button>บันทึก</button></div></form>`);
+  $('#e_x').onclick = close;
+  $('#ef').onsubmit = async e => {
+    e.preventDefault();
+    const v = k => $('#e_' + k).value.trim();
+    const emp = v('emp_id'), nid = idOf(emp);
+    if (!emp || !v('name')) { $('#ee').textContent = 'ต้องมีรหัสพนักงานและชื่อ'; return; }
+    if (nid !== id && P[nid]) { $('#ee').textContent = 'มีรหัสพนักงานนี้แล้ว'; return; }
+    if (id && nid !== id) { $('#ee').textContent = 'เปลี่ยนรหัสพนักงานไม่ได้ ให้ลบแล้วเพิ่มใหม่'; return; }
+    const data = { emp_id: emp, name: v('name'), nickname: v('nickname'), team: v('team'), dept: v('dept'), bio: v('bio'), hobby: v('hobby'), contact: v('contact'), isPlayer: $('#e_pl').checked, isAdmin: $('#e_ad').checked };
+    try {
+      const file = $('#e_ph').files[0]; if (file) data.photo = await shrink(file);
+      if (id) await db.doc('people/' + id).update(data);
+      else await db.doc('people/' + nid).set({ ...data, token: newToken(), photo: data.photo || '', createdAt: Date.now() });
+      close(); toast('บันทึกแล้ว');
+    } catch (err) { $('#ee').textContent = 'บันทึกไม่สำเร็จ: ' + (err.code || err.message); }
+  };
+  if (id) {
+    $('#e_del').onclick = async () => {
+      if (!(await ask(`ลบ ${p.name}? ข้อมูลการสแกนที่เกี่ยวกับคนนี้จะถูกลบด้วย`))) return;
+      try { for (const s of S.filter(s => s.c === id || s.f === id)) await db.doc('scans/' + s._id).delete(); await db.doc('people/' + id).delete(); toast('ลบแล้ว'); } catch (err) { toast('ลบไม่สำเร็จ: ' + (err.code || err.message)); }
+    };
+    $('#e_rq').onclick = async () => {
+      if (!(await ask('สร้าง QR ใหม่? QR และรหัสเดิมจะใช้ไม่ได้อีก'))) return;
+      try { await db.doc('people/' + id).update({ token: newToken() }); toast('สร้าง QR ใหม่แล้ว'); } catch (err) { toast(err.code || err.message); }
+    };
+  }
+}
+function theirDex(id) {
+  const p = P[id]; const mine = S.filter(s => s.c === id && P[s.f]).sort((a, b) => b.at - a.at);
+  dlg(`<h2>Dex ของ ${esc(p.nickname || p.name)} (${mine.length})</h2><table>${mine.map(s => `<tr><td>${esc(P[s.f].nickname || P[s.f].name)} <span class="mut sm">${esc(P[s.f].team)}</span></td><td class="sm mut">${esc(fmt(s.at))}</td><td><button class="sm line" data-x="${esc(s._id)}">ลบ</button></td></tr>`).join('') || '<tr><td class="mut">ยังไม่ได้สแกนใคร</td></tr>'}</table><div class="row" style="margin-top:12px"><span class="grow"></span><button class="alt" id="tc">ปิด</button></div>`);
+  $('#tc').onclick = close;
+  document.querySelectorAll('#dlg [data-x]').forEach(b => b.onclick = async () => { try { await db.doc('scans/' + b.dataset.x).delete(); S = S.filter(s => s._id !== b.dataset.x); theirDex(id); } catch (err) { toast(err.code || err.message); } });
+}
+
+const HEAD = { emp_id: ['emp_id', 'empid', 'employee_id', 'id', 'รหัส', 'รหัสพนักงาน'], name: ['name', 'fullname', 'ชื่อ', 'ชื่อ-สกุล', 'ชื่อ-นามสกุล'], nickname: ['nickname', 'nick', 'ชื่อเล่น'], dept: ['dept', 'department', 'แผนก', 'ฝ่าย'], team: ['team', 'group', 'ทีม', 'กลุ่ม'], bio: ['bio', 'แนะนำตัว'], hobby: ['hobby', 'งานอดิเรก'], contact: ['contact', 'line', 'ig', 'ช่องทางติดต่อ'], isAdmin: ['is_admin', 'admin', 'แอดมิน'], isPlayer: ['is_player', 'player', 'ผู้เล่น'] };
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', q = false; text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true; else if (c === ',' || c === '\t') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += c; }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+function importer() {
+  $('#at').innerHTML = `<div class="card"><h2>นำเข้ารายชื่อ</h2>
+    <p class="sm mut">คัดลอกตารางจาก Excel มาวางได้เลย แถวแรกต้องเป็นหัวคอลัมน์ ต้องมี <b>emp_id</b> (หรือ รหัสพนักงาน) และ <b>name</b> (หรือ ชื่อ) · คอลัมน์อื่นที่รองรับ: nickname/ชื่อเล่น, dept/แผนก, team/ทีม, bio, hobby, contact, is_admin, is_player · ถ้ารหัสซ้ำจะอัปเดตข้อมูลเดิม</p>
+    <label for="cf2">เลือกไฟล์ CSV</label><input type="file" id="cf2" accept=".csv,.tsv,.txt">
+    <label for="ct2">หรือวางข้อมูล</label><textarea id="ct2" rows="10" placeholder="emp_id&#9;name&#9;nickname&#9;team&#10;D10001&#9;สมชาย ใจดี&#9;ชาย&#9;ทีม A"></textarea>
+    <div class="row" style="margin-top:12px"><button id="ib">นำเข้า</button><span id="ir" class="sm"></span></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+    <h3>ล้างข้อมูล</h3><p class="sm mut">ใช้ก่อนเริ่มกิจกรรมจริง เพื่อลบข้อมูลที่ใช้ทดสอบ</p>
+    <div class="row"><button class="line sm" id="clrS">ลบการสแกนทั้งหมด</button><button class="line sm" id="clrA">ลบทุกอย่าง (รายชื่อและการสแกน)</button></div></div>`;
+  $('#cf2').onchange = async e => { const f = e.target.files[0]; if (f) $('#ct2').value = await f.text(); };
+  $('#ib').onclick = async () => {
+    const rows = parseCSV($('#ct2').value); const ir = $('#ir');
+    if (rows.length < 2) { ir.textContent = 'ไม่พบข้อมูล'; return; }
+    const h = rows[0].map(x => x.trim().toLowerCase()); const col = {};
+    for (const [k, names] of Object.entries(HEAD)) { const i = h.findIndex(x => names.includes(x)); if (i >= 0) col[k] = i; }
+    if (col.emp_id === undefined || col.name === undefined) { ir.textContent = 'ต้องมีคอลัมน์ emp_id และ name'; return; }
+    $('#ib').disabled = true; let add = 0, upd = 0; const errs = [];
+    const used = new Set(Object.values(P).map(p => p.token));
+    for (const [n, r] of rows.slice(1).entries()) {
+      const d = {}; for (const [k, i] of Object.entries(col)) { const v = (r[i] || '').trim(); if (v !== '') d[k] = v; }
+      if (d.isAdmin !== undefined) d.isAdmin = truthy(d.isAdmin); if (d.isPlayer !== undefined) d.isPlayer = truthy(d.isPlayer);
+      if (!d.emp_id || !d.name) { errs.push(`แถว ${n + 2}: ไม่มีรหัสหรือชื่อ`); continue; }
+      const id = idOf(d.emp_id); ir.textContent = `กำลังบันทึก ${n + 1}/${rows.length - 1}…`;
+      try {
+        if (P[id]) { await db.doc('people/' + id).update(d); upd++; }
+        else { let t; do { t = newToken(); } while (used.has(t)); used.add(t);
+          await db.doc('people/' + id).set({ nickname: '', dept: '', team: '', bio: '', hobby: '', contact: '', photo: '', isAdmin: false, isPlayer: true, ...d, token: t, createdAt: Date.now() }); P[id] = { ...d, token: t, _id: id }; add++; }
+      } catch (err) { errs.push(`แถว ${n + 2}: ${err.code || err.message}`); }
+    }
+    $('#ib').disabled = false;
+    ir.innerHTML = `<b style="color:var(--ok)">เพิ่มใหม่ ${add} · อัปเดต ${upd}</b>${errs.length ? `<br><span style="color:var(--bad)">${errs.map(esc).join('<br>')}</span>` : ''}`;
+  };
+  $('#clrS').onclick = async () => { if (!(await ask(`ลบการสแกนทั้งหมด ${S.length} รายการ?`))) return; for (const s of [...S]) { try { await db.doc('scans/' + s._id).delete(); } catch {} } toast('ลบแล้ว'); };
+  $('#clrA').onclick = async () => { if (!(await ask('ลบรายชื่อและการสแกนทั้งหมด? ย้อนกลับไม่ได้'))) return; for (const s of [...S]) { try { await db.doc('scans/' + s._id).delete(); } catch {} } for (const id of Object.keys(P)) { if (id === me) continue; try { await db.doc('people/' + id).delete(); } catch {} } toast('ลบแล้ว'); };
+}
+}
+</script>
+</body>
+</html>
